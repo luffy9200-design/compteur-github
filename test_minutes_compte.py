@@ -79,8 +79,11 @@ class Fichier(unittest.TestCase):
             raise OSError("panne")
         self.assertEqual(self.lancer(panne), (1, "ancien"))
 
-    def test_budget_absent_ou_illisible_rien_n_est_invente(self):
-        self.assertEqual(self.lancer(lambda *a: [], budget="")[0], 1)
+    def test_budget_du_depot_vide_celui_de_luffy_illisible_rien_n_est_ecrit(self):
+        lire = lambda chemin, cle: [] if "/repos" in chemin else {"usageItems": []}
+        for budget, attendu in (("", m.BUDGET), ("25", 25)):
+            self.assertEqual(json.loads(self.lancer(lire, budget)[1].split("\n")[2])["budget"], attendu)
+        self.assertEqual(self.lancer(lire, "dix"), (1, "ancien"))
 
 
 if __name__ == "__main__":

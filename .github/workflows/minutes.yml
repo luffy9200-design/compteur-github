@@ -18,7 +18,7 @@ jobs:
         env:
           GH_FACTURATION: ${{ secrets.GH_FACTURATION }}
           GITHUB_TOKEN: ${{ github.token }}
-          GH_BUDGET_ACTIONS: ${{ vars.GH_BUDGET_ACTIONS || '10' }}   # budget Actions choisi par Luffy sur GitHub ($ par mois)
+          GH_BUDGET_ACTIONS: ${{ vars.GH_BUDGET_ACTIONS }}   # vide : le montant BUDGET de minutes_compte.py
         run: python3 minutes_compte.py minutes.txt
       - name: Enregistrer
         run: |

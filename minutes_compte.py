@@ -9,7 +9,8 @@ Deux règles vérifiées sur la vraie facture de novembre et décembre 2026 :
   - un dépôt PUBLIC est gratuit et n'use pas les minutes offertes, mais la facture le compte avec un prix, remisé
     en entier. Il faut donc l'écarter par son nom (ce dépôt-ci : 77 min en décembre) ;
   - dès que GitHub facture une minute (netAmount > 0), les minutes offertes sont finies.
-GitHub ne donne pas à l'API le plafond du budget d'un compte personnel : il vient de GH_BUDGET_ACTIONS (minutes.yml).
+GitHub ne donne pas à l'API le plafond du budget d'un compte personnel : c'est BUDGET, ici, sauf si
+la variable GH_BUDGET_ACTIONS du dépôt en donne un autre.
 
     python3 minutes_compte.py                écrit les 3 lignes à l'écran
     python3 minutes_compte.py minutes.txt    les écrit dans le fichier, seulement si toute la lecture a réussi
@@ -18,6 +19,7 @@ Lit la clé GH_FACTURATION (droit « Plan » en lecture seule). Lecture seule.""
 import datetime as dt, json, os, sys, urllib.request
 
 OFFERTES = 3000        # GitHub Pro : minutes offertes par mois
+BUDGET = 10            # $ par mois : budget Actions choisi par Luffy sur GitHub (16/11/2026)
 PRIX_LINUX = 0.006     # $ la minute Linux 2 cœurs, si la facture ne le donne pas
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
         "septembre", "octobre", "novembre", "décembre"]
@@ -79,7 +81,7 @@ def main():
     compte = os.environ.get("GH_COMPTE", "luffy9200-design")
     maintenant = dt.datetime.now(dt.timezone.utc)
     try:
-        budget = float(os.environ["GH_BUDGET_ACTIONS"])
+        budget = float(os.environ.get("GH_BUDGET_ACTIONS") or BUDGET)
         depots = lire(f"users/{compte}/repos?type=owner&per_page=100", os.environ.get("GITHUB_TOKEN"))
         publics = {d["name"].lower() for d in depots if not d["private"]}
         facture = lire(f"users/{compte}/settings/billing/usage?year={maintenant.year}&month={maintenant.month}", cle)
