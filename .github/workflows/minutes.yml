@@ -15,6 +15,7 @@ jobs:
       - name: Lire les minutes du compte
         env:
           GH_FACTURATION: ${{ secrets.GH_FACTURATION }}
+          GITHUB_TOKEN: ${{ github.token }}
           GH_BUDGET_ACTIONS: ${{ vars.GH_BUDGET_ACTIONS || '6' }}   # budget Actions choisi par Luffy sur GitHub ($)
         run: |
           [ ! -f diag.py ] || { python3 diag.py; exit 0; }

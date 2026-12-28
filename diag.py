@@ -1,11 +1,17 @@
 import os,json,urllib.request,collections
+def lire(u,cle=None):
+    h={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"compteur-claude"}
+    if cle: h["Authorization"]="Bearer "+cle
+    return json.load(urllib.request.urlopen(urllib.request.Request("https://api.github.com/"+u,headers=h),timeout=60))
+pub={r["name"].lower() for r in lire("users/luffy9200-design/repos?per_page=100&type=owner",os.environ.get("GITHUB_TOKEN"))}
+print("publics",sorted(pub))
 for m in (11,12):
-    r=urllib.request.Request(f"https://api.github.com/users/luffy9200-design/settings/billing/usage?year=2026&month={m}",headers={"Authorization":"Bearer "+os.environ["GH_FACTURATION"],"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"compteur-claude"})
-    d=json.load(urllib.request.urlopen(r,timeout=60)); s=collections.defaultdict(lambda:[0,0,0,0,set(),0])
-    it=d.get("usageItems",[]); print(m,len(it),"champs",sorted(it[0]) if it else "", "autres", [k for k in d if k!="usageItems"])
-    for l in it:
-        x=s[(l.get("product"),l.get("sku"),l.get("unitType"))]
+    s=collections.defaultdict(lambda:[0,0,0,0,"",""])
+    for l in lire(f"users/luffy9200-design/settings/billing/usage?year=2026&month={m}",os.environ["GH_FACTURATION"]).get("usageItems",[]):
+        if l["product"]!="actions" or l["unitType"]!="Minutes": continue
+        n=l["repositoryName"].split("/")[-1].lower()
+        x=s[n if n in pub else ("vide" if not n else "prive-"+str(len(n)))]
         for i,k in enumerate(("quantity","grossAmount","discountAmount","netAmount")): x[i]+=float(l.get(k,0) or 0)
-        x[4].add(l.get("pricePerUnit"))
-        if not float(l.get("grossAmount",0) or 0): x[5]+=float(l.get("quantity",0))
-    for k,v in sorted(s.items(),key=str): print("  ",k,"qte %.0f brut %.2f remise %.2f net %.2f"%tuple(v[:4]),"prix",v[4],"qte a brut 0: %.0f"%v[5])
+        x[4]=min(x[4] or "z",l["date"]);x[5]=max(x[5],l["date"])
+    for k,v in sorted(s.items()): print(m,"DEPOT",k,"qte %.1f brut %.3f remise %.3f net %.3f %s %s"%tuple(v))
+    j=collections.defaultdict(lambda:[0,0,0])
