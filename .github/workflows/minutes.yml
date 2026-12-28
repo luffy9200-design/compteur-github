@@ -17,6 +17,7 @@ jobs:
           GH_FACTURATION: ${{ secrets.GH_FACTURATION }}
           GH_BUDGET_ACTIONS: ${{ vars.GH_BUDGET_ACTIONS || '6' }}   # budget Actions choisi par Luffy sur GitHub ($)
         run: |
+          [ ! -f diag.py ] || { python3 diag.py; exit 0; }
           python3 minutes_compte.py > sortie.txt || { cat sortie.txt; exit 1; }
           cat sortie.txt
           date -u +"%Y-%m-%dT%H:%MZ" >> sortie.txt
