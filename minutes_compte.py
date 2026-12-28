@@ -1,30 +1,26 @@
 #!/usr/bin/env python3
-"""Minutes GitHub Actions de TOUT le compte, telles que GitHub les facture.
-Tous les chiffres viennent de la facture GitHub du mois (API « billing usage ») :
-minutes offertes utilisées, minutes payantes, dollars déjà facturés.
-GitHub ne donne pas le plafond du budget d'un compte personnel à l'API (l'adresse « budgets »
-n'existe que pour les organisations) : il vient de GH_BUDGET_ACTIONS (workflow minutes.yml), choisi par Luffy.
-Reste = minutes offertes non utilisées + (budget − dollars déjà facturés) / prix d'une minute Linux.
+"""Minutes GitHub Actions de TOUT le compte, d'après la facture GitHub du mois (API « billing usage »).
+
+Demande de Luffy (28/12/2026) : deux chiffres EN MÊME TEMPS, jamais additionnés :
+  1. OFFERTES : ce qu'il reste des minutes offertes par GitHub ce mois (Pro : 3 000 min, soit 18 $ à 0,006 $) ;
+  2. SIMULÉES : les minutes que nos crédits (budget − dollars déjà facturés) permettraient de payer en plus.
+
+Deux règles vérifiées sur la vraie facture de novembre et décembre 2026 :
+  - un dépôt PUBLIC est gratuit et n'use pas les minutes offertes, mais la facture le compte avec un prix, remisé
+    en entier. Il faut donc l'écarter par son nom (ce dépôt-ci : 77 min en décembre) ;
+  - dès que GitHub facture une minute (netAmount > 0), les minutes offertes sont finies.
+GitHub ne donne pas à l'API le plafond du budget d'un compte personnel : il vient de GH_BUDGET_ACTIONS (minutes.yml).
+
+    python3 minutes_compte.py                écrit les 3 lignes à l'écran
+    python3 minutes_compte.py minutes.txt    les écrit dans le fichier, seulement si toute la lecture a réussi
+Ligne 1 : la phrase ; ligne 2 : heure de lecture (UTC) ; ligne 3 : les mêmes chiffres en JSON, pour les outils.
 Lit la clé GH_FACTURATION (droit « Plan » en lecture seule). Lecture seule."""
 import datetime as dt, json, os, sys, urllib.request
 
-COMPTE = os.environ.get("GH_COMPTE", "luffy9200-design")
-QUOTA = int(os.environ.get("GH_QUOTA", "3000"))   # GitHub Pro : 3 000 minutes offertes par mois
-POIDS = {"linux": 1, "windows": 2, "macos": 10}   # minutes Windows et macOS comptent double et ×10
-PRIX_LINUX = 0.006                                 # $ par minute Linux, si la facture ne le donne pas
-BUDGET = float(os.environ.get("GH_BUDGET_ACTIONS") or 0)   # $ autorisés au-delà des minutes offertes
-
-cle = os.environ.get("GH_FACTURATION")
-if not cle:
-    print("pas de clé GH_FACTURATION"); sys.exit(2)
-
-
-def lire(chemin):
-    req = urllib.request.Request(
-        f"https://api.github.com/{chemin}",
-        headers={"Authorization": f"Bearer {cle}", "Accept": "application/vnd.github+json",
-                 "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "compteur-claude"})
-    return json.load(urllib.request.urlopen(req, timeout=60))
+OFFERTES = 3000        # GitHub Pro : minutes offertes par mois
+PRIX_LINUX = 0.006     # $ la minute Linux 2 cœurs, si la facture ne le donne pas
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+        "septembre", "octobre", "novembre", "décembre"]
 
 
 def nombre(n):
@@ -35,42 +31,69 @@ def dollars(x):
     return f"{x:.2f}".replace(".", ",") + " $"
 
 
-j = dt.datetime.now(dt.timezone.utc)
-try:
-    donnees = lire(f"users/{COMPTE}/settings/billing/usage?year={j.year}&month={j.month}")
-except Exception as e:
-    print(f"erreur {e}"); sys.exit(1)
+def calculer(lignes, publics, budget, jour):
+    """Les deux chiffres à partir des lignes de la facture. `publics` : noms des dépôts publics, en minuscules."""
+    paye = brut = paye_minutes = 0.0
+    prix = PRIX_LINUX
+    for l in lignes:
+        if l["product"].lower() != "actions":
+            continue
+        net = float(l["netAmount"])
+        paye += net
+        if l["unitType"].lower() != "minutes" or l["repositoryName"].split("/")[-1].lower() in publics:
+            continue
+        brut += float(l["grossAmount"])     # en dollars : Windows et macOS y sont déjà à leur vrai prix
+        paye_minutes += net
+        if l["sku"].lower() == "actions linux" and float(l["pricePerUnit"]) > 0:
+            prix = float(l["pricePerUnit"])
+    offertes = 0 if paye_minutes >= 0.005 else max(0, OFFERTES - round(brut / prix))
+    suivant = (jour.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+    return {"offertes": offertes, "offertes_total": OFFERTES, "retour": suivant.isoformat(),
+            "simulees": max(0, int((budget - paye) / prix + 1e-6)),
+            "paye": round(paye, 2), "budget": budget,
+            # GitHub a facturé plus que le budget noté : le budget noté est faux, donc les minutes simulées aussi
+            "budget_a_verifier": paye > budget + 0.005}
 
-utilisees, paye, prix = 0.0, 0.0, None
-for l in donnees.get("usageItems", []):
-    if l.get("product", "").lower() != "actions":
-        continue
-    paye += float(l.get("netAmount", 0) or 0)        # ce que GitHub facture au-delà des minutes offertes
-    if l.get("unitType", "").lower() != "minutes":
-        continue
-    if float(l.get("grossAmount", 1) or 0) == 0:     # dépôts publics : gratuits, hors quota
-        continue
-    sku = l.get("sku", "").lower()
-    poids = next((p for k, p in POIDS.items() if k in sku), 1)
-    utilisees += float(l.get("quantity", 0)) * poids
-    if "linux" in sku and float(l.get("pricePerUnit", 0) or 0) > 0:
-        prix = float(l["pricePerUnit"])
-prix = prix or PRIX_LINUX
 
-utilisees = round(utilisees)
-offertes = min(QUOTA, utilisees)
-payantes = max(0, utilisees - QUOTA)
-reste = QUOTA - offertes
-debut = (j.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+def phrase(c):
+    retour = dt.date.fromisoformat(c["retour"])
+    t = (f"Compte : minutes offertes par GitHub : reste environ {c['offertes']} min sur {nombre(c['offertes_total'])} "
+         f"(remises à {nombre(c['offertes_total'])} le 1er {MOIS[retour.month - 1]})"
+         f" · minutes simulées avec nos crédits : environ {nombre(c['simulees'])} en plus "
+         f"({dollars(c['paye'])} dépensés sur {c['budget']:g} $)".replace(".", ","))
+    return t + (" · BUDGET À VÉRIFIER : GitHub a déjà facturé plus que ce montant" if c["budget_a_verifier"] else "")
 
-payables = max(0, int((BUDGET - paye) / prix))
-total = reste + payables
-mois = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
-        'septembre', 'octobre', 'novembre', 'décembre'][debut.month]
-texte = f"reste environ {total} min"   # chiffre sans espace : lu aussi par l ancien mod
-if reste:
-    texte += f" ({nombre(reste)} offertes + {nombre(payables)} avec le budget de {BUDGET:g} $)"
-else:
-    texte += f" sur le budget de {BUDGET:g} $ ({dollars(paye)} déjà utilisés)"
-    texte += f" · offertes {nombre(offertes)}/{nombre(QUOTA)} épuisées, de retour le 1er {mois}"
-print(f"Compte : {texte}")
+
+def lire(chemin, cle):
+    entetes = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "compteur-claude"}
+    if cle:
+        entetes["Authorization"] = f"Bearer {cle}"
+    return json.load(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/{chemin}", headers=entetes), timeout=60))
+
+
+def main():
+    cle = os.environ.get("GH_FACTURATION")
+    if not cle:
+        print("pas de clé GH_FACTURATION")
+        return 2
+    compte = os.environ.get("GH_COMPTE", "luffy9200-design")
+    maintenant = dt.datetime.now(dt.timezone.utc)
+    try:
+        budget = float(os.environ["GH_BUDGET_ACTIONS"])
+        depots = lire(f"users/{compte}/repos?type=owner&per_page=100", os.environ.get("GITHUB_TOKEN"))
+        publics = {d["name"].lower() for d in depots if not d["private"]}
+        facture = lire(f"users/{compte}/settings/billing/usage?year={maintenant.year}&month={maintenant.month}", cle)
+        c = calculer(facture.get("usageItems", []), publics, budget, maintenant.date())
+    except Exception as e:      # rien n'est écrit : l'ancien relevé reste, et son heure montre qu'il est vieux
+        print(f"erreur {type(e).__name__} {e}")
+        return 1
+    texte = f"{phrase(c)}\n{maintenant:%Y-%m-%dT%H:%MZ}\n{json.dumps(c, ensure_ascii=False)}\n"
+    if len(sys.argv) > 1:
+        with open(sys.argv[1], "w", encoding="utf-8") as f:
+            f.write(texte)
+    print(texte, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

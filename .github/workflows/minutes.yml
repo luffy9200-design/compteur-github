@@ -1,28 +1,25 @@
 name: Minutes restantes
 on:
   schedule:
-    - cron: "7 * * * *"   # chaque heure
+    - cron: "7,37 * * * *"   # GitHub saute beaucoup de passages (vu : un toutes les 4 à 9 h) : on en demande deux par heure
   workflow_dispatch:
 permissions:
   contents: write
 concurrency: minutes
 jobs:
   lire:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest   # dépôt public : ces minutes sont gratuites
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
+      - name: Vérifier le calcul
+        run: python3 -m unittest -q test_minutes_compte
       - name: Lire les minutes du compte
         env:
           GH_FACTURATION: ${{ secrets.GH_FACTURATION }}
           GITHUB_TOKEN: ${{ github.token }}
-          GH_BUDGET_ACTIONS: ${{ vars.GH_BUDGET_ACTIONS || '6' }}   # budget Actions choisi par Luffy sur GitHub ($)
-        run: |
-          [ ! -f diag.py ] || { python3 diag.py; exit 0; }
-          python3 minutes_compte.py > sortie.txt || { cat sortie.txt; exit 1; }
-          cat sortie.txt
-          date -u +"%Y-%m-%dT%H:%MZ" >> sortie.txt
-          mv sortie.txt minutes.txt
+          GH_BUDGET_ACTIONS: ${{ vars.GH_BUDGET_ACTIONS || '10' }}   # budget Actions choisi par Luffy sur GitHub ($ par mois)
+        run: python3 minutes_compte.py minutes.txt
       - name: Enregistrer
         run: |
           git config user.name "compteur"; git config user.email "compteur@users.noreply.github.com"
