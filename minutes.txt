@@ -1,3 +1,2 @@
-Compte : minutes offertes par GitHub : reste environ 2962 min sur 3 000 (remises à 3 000 le 1er février) · minutes simulées avec nos crédits : environ 1 666 en plus (0,00 $ dépensés sur 10 $)
-2027-01-01T18:05Z
-{"offertes": 2962, "offertes_total": 3000, "retour": "2027-02-01", "simulees": 1666, "paye": 0.0, "budget": 10.0, "budget_a_verifier": false}
+Compte : reste environ 3961 min (2 961 offertes + 1 000 avec le budget de 6 $)
+2027-01-01T16:34Z
