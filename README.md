@@ -3,7 +3,7 @@
 Lit les minutes GitHub Actions du compte sur la facture GitHub (secret GH_FACTURATION, lecture seule) et écrit `minutes.txt`,
 lu par le plugin « compteurs » de Claude et par les outils de Thiqa. Dépôt public : tâches gratuites.
 
-`minutes.txt` donne deux chiffres, jamais additionnés (demande de Luffy, 28/12/2026) :
+`minutes.txt` donne deux chiffres séparés (demande de Luffy, 28/12/2026) :
 
 1. les minutes **offertes** par GitHub qu'il reste ce mois ;
 2. les minutes **simulées** avec nos crédits : ce que le budget (`BUDGET`, dans `minutes_compte.py`) permettrait de payer en plus.

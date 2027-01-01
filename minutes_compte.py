@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Minutes GitHub Actions de TOUT le compte, d'après la facture GitHub du mois (API « billing usage »).
 
-Demande de Luffy (28/12/2026) : deux chiffres EN MÊME TEMPS, jamais additionnés :
+Demande de Luffy (28/12/2026) : deux chiffres EN MÊME TEMPS, séparés :
   1. OFFERTES : ce qu'il reste des minutes offertes par GitHub ce mois (Pro : 3 000 min, soit 18 $ à 0,006 $) ;
   2. SIMULÉES : les minutes que nos crédits (budget − dollars déjà facturés) permettraient de payer en plus.
 
